@@ -1999,7 +1999,7 @@ async function handleAction(action, el) {
     case 'cook-next':
       state.modal.stap++;
       rerender();
-      document.querySelector('.modal-card.cook')?.scrollTo(0, 0);
+      { const k = document.querySelector('.modal-card.cook'); if (k) k.scrollTop = 0; }
       break;
 
     case 'cook-prev':
@@ -2021,7 +2021,7 @@ async function handleAction(action, el) {
       state.modal.stap = Number(el.dataset.i);
       state.modal.overzicht = false;
       rerender();
-      document.querySelector('.modal-card.cook')?.scrollTo(0, 0);
+      { const k = document.querySelector('.modal-card.cook'); if (k) k.scrollTop = 0; }
       break;
 
     case 'cook-ing-toggle':

@@ -223,7 +223,7 @@ textarea.input { resize: vertical; }
 
 /* ── Modal ──────────────────────────────────────────── */
 .modal-backdrop {
-  position: fixed; inset: 0;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
   background: rgba(30, 39, 31, 0.55);
   display: flex; align-items: center; justify-content: center;
   padding: 16px;
@@ -367,7 +367,7 @@ textarea.input { resize: vertical; }
 .cook-hierna { border-top: 1px solid var(--line); padding-top: 10px; margin: 8px 0 16px; }
 .cook-hierna-kop { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft, #7a7a72); margin-bottom: 6px; }
 .cook-hierna-stap { font-size: 16px; line-height: 1.35; padding: 6px 0; }
-.cook-overzicht { position: absolute; inset: 0; background: var(--card); padding: 16px; overflow: auto; z-index: 5; }
+.cook-overzicht { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--card); padding: 16px; overflow: auto; z-index: 5; }
 .cook-ov-rij { display: flex; gap: 12px; width: 100%; text-align: left; padding: 12px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 15px; cursor: pointer; }
 .cook-ov-rij.nu { background: #E6F0EE; border-radius: 8px; }
 .cook-ov-rij .mono { flex: none; width: 22px; }
