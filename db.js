@@ -5,7 +5,7 @@
 // site meteen bekijken op GitHub Pages, nog voordat je Supabase hebt
 // ingesteld. Wijzigingen in demo-modus worden NIET bewaard (ze verdwijnen
 // bij een herlaad van de pagina).
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2?target=es2017';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { DEFAULT_BASIS_OPTIONS, DEFAULT_PROTEINE_OPTIONS, DEFAULT_KEUKEN_OPTIONS, DEFAULT_EENHEDEN, DEFAULT_AFDELINGEN } from './constants.js';
 import { normalizeEenheid, normName, suggestAfdeling } from './utils.js';
