@@ -206,9 +206,9 @@ create table if not exists afdelingen (
 );
 
 insert into afdelingen (naam, volgorde) values
-  ('Groente & fruit', 1), ('Brood & bakkerij', 2), ('Vlees & vis', 3), ('Zuivel & eieren', 4),
-  ('Pasta, rijst & granen', 5), ('Wereldkeuken & sauzen', 6), ('Conserven & houdbaar', 7),
-  ('Kruiden & olie', 8), ('Diepvries', 9), ('Dranken', 10), ('Overig', 11)
+  ('Groente & fruit', 1), ('Kruiden & specerijen', 2), ('Vlees, vis & vega', 3), ('Zuivel & eieren', 4),
+  ('Brood & beleg', 5), ('Pasta, rijst & wereld', 6), ('Conserven & sauzen', 7),
+  ('Diepvries', 8), ('Dranken & snacks', 9), ('Overig', 10)
 on conflict (naam) do nothing;
 
 alter table ingredients add column if not exists afdeling_id uuid references afdelingen(id) on delete set null;

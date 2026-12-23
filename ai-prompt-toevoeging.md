@@ -7,8 +7,8 @@ Pas in je eigen prompt twee dingen aan.
 Bijvoorbeeld:
 
 ```
-{ "naam": "string", "hoeveelheid": 500, "eenheid": "gr", "afdeling": "kies exact één van: Groente & fruit, Brood & bakkerij, Vlees & vis, Zuivel & eieren, Pasta, rijst & granen, Wereldkeuken & sauzen, Conserven & houdbaar, Kruiden & olie, Diepvries, Dranken, Overig" },
-{ "naam": "zout", "hoeveelheid": null, "eenheid": "", "afdeling": "Kruiden & olie" }
+{ "naam": "string", "hoeveelheid": 500, "eenheid": "gr", "afdeling": "kies exact één van: Groente & fruit, Kruiden & specerijen, Vlees, vis & vega, Zuivel & eieren, Brood & beleg, Pasta, rijst & wereld, Conserven & sauzen, Diepvries, Dranken & snacks, Overig" },
+{ "naam": "zout", "hoeveelheid": null, "eenheid": "", "afdeling": "Kruiden & specerijen" }
 ```
 
 ## 2. Voeg deze regel toe onder "Regels"

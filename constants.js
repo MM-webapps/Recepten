@@ -23,9 +23,9 @@ export const DEFAULT_EENHEDEN = ['gr', 'kg', 'ml', 'l', 'el', 'tl', 'st', 'tenen
 // Afdelingen in een gebruikelijke supermarkt-volgorde. In de app zijn ze
 // beheerbaar en sleepbaar (Beheren → Afdelingen); dit is de startlijst.
 export const DEFAULT_AFDELINGEN = [
-  'Groente & fruit', 'Brood & bakkerij', 'Vlees & vis', 'Zuivel & eieren',
-  'Pasta, rijst & granen', 'Wereldkeuken & sauzen', 'Conserven & houdbaar',
-  'Kruiden & olie', 'Diepvries', 'Dranken', 'Overig'
+  'Groente & fruit', 'Kruiden & specerijen', 'Vlees, vis & vega', 'Zuivel & eieren',
+  'Brood & beleg', 'Pasta, rijst & wereld', 'Conserven & sauzen', 'Diepvries',
+  'Dranken & snacks', 'Overig'
 ];
 
 // De week begint op zondag (boodschappendag) en eindigt op zaterdag.

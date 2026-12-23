@@ -656,24 +656,26 @@ export async function fetchIngredients() {
   if (DEMO_MODE) return demoIngredients.slice().sort(byVolgorde);
   const { data, error } = await supabase.from('ingredients').select('*').order('volgorde').order('naam');
   check(error);
-  return data;
+  return data.slice().sort((a, b) => (a.volgorde - b.volgorde) || a.naam.localeCompare(b.naam, 'nl'));
 }
 
+const metHoofdletter = (s) => { const t = String(s || '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
 export async function addIngredient(naam) {
-  const clean = naam.trim();
+  const clean = metHoofdletter(naam);
   if (DEMO_MODE) {
-    const row = { id: uuid(), naam: clean, standaard_eenheid: null, volgorde: maxVolgorde(demoIngredients) + 1, afdeling_id: kiesAfdelingId(clean, null, demoAfdelingen), altijd_in_huis: false };
+    const row = { id: uuid(), naam: clean, standaard_eenheid: null, volgorde: 0, afdeling_id: kiesAfdelingId(clean, null, demoAfdelingen), altijd_in_huis: false };
     demoIngredients.push(row);
     return row;
   }
-  const volgorde = await nextVolgorde('ingredients');
   const afdelingen = await fetchAfdelingen();
-  const { data, error } = await supabase.from('ingredients').insert({ naam: clean, volgorde, afdeling_id: kiesAfdelingId(clean, null, afdelingen) }).select().single();
+  const { data, error } = await supabase.from('ingredients').insert({ naam: clean, volgorde: 0, afdeling_id: kiesAfdelingId(clean, null, afdelingen) }).select().single();
   check(error);
   return data;
 }
 
-export async function renameIngredient(id, naam) {
+export async function renameIngredient(id, naamRuw) {
+  const naam = metHoofdletter(naamRuw);
   if (DEMO_MODE) {
     demoIngredients = demoIngredients.map((i) => (i.id === id ? { ...i, naam } : i));
     demoRecipes = demoRecipes.map((r) => ({
