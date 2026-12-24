@@ -80,11 +80,15 @@ export function fridgeMatchForRecipe(recipe, fridgeItems) {
 // Er wordt opgeteld op het canonieke ingredient_id (+ eenheid) in plaats van
 // op losse tekst, zodat "ui" uit twee recepten samen op één regel komt, ook
 // als de een "g" en de ander "gram" schreef.
-export function buildShoppingList(weekmenu, recipes, fridgeItems) {
+export function buildShoppingList(weekmenu, recipes, fridgeItems, extra) {
   const byId = Object.fromEntries(recipes.map((r) => [r.id, r]));
   const agg = {};
+  const regels = [];
   DAGEN.forEach((dag) => {
-    const entry = weekmenu[dag];
+    if (weekmenu[dag]) regels.push({ dag, entry: weekmenu[dag], gang: null });
+    Object.entries((extra && extra[dag]) || {}).forEach(([gang, e]) => { if (e) regels.push({ dag, entry: e, gang }); });
+  });
+  regels.forEach(({ dag, entry, gang }) => {
     if (!entry || !entry.recipeId) return;
     const recipe = byId[entry.recipeId];
     if (!recipe) return;
@@ -102,11 +106,11 @@ export function buildShoppingList(weekmenu, recipes, fridgeItems) {
         agg[key].hoeveelheid = (agg[key].hoeveelheid || 0) + hoeveelheid;
       }
       // Per-bron uitsplitsing: welk recept/welke dag levert hoeveel.
-      const bron = agg[key].bronnen.find((b) => b.dag === dag);
+      const bron = agg[key].bronnen.find((b) => b.dag === dag && b.recipeId === recipe.id);
       if (bron) {
         if (hoeveelheid !== null) bron.hoeveelheid = (bron.hoeveelheid || 0) + hoeveelheid;
       } else {
-        agg[key].bronnen.push({ dag, recipeId: recipe.id, titel: recipe.titel, hoeveelheid });
+        agg[key].bronnen.push({ dag, gang, recipeId: recipe.id, titel: recipe.titel, hoeveelheid });
       }
     });
   });

@@ -1,11 +1,12 @@
 import * as db from './db.js';
 import { DEMO_MODE } from './db.js';
-import { DAGEN, DAG_NAMEN, KENMERK_STYLE } from './constants.js';
+import { DAGEN, DAG_NAMEN, KENMERK_STYLE, WEEK_SLOTS } from './constants.js';
 import { escapeHtml, normName, fridgeMatchForRecipe, buildShoppingList, downloadJSON, slugify, normalizeRecipeJson, formatDatumNL, alleIngredienten, suggestAfdeling, shoppingListToText, buildAiPrompt, verrasVoorstel, timersUitTekst, kookSchermen, schoneStappen, autoVoorbereidingTot } from './utils.js';
 
 const state = {
   loaded: false,
   recipes: [],
+  weekmenuExtra: {},
   weekmenu: { Ma: null, Di: null, Wo: null, Do: null, Vr: null, Za: null, Zo: null },
   fridge: [],
   instellingen: { huishoud_personen: 2, boodschappen_vinkjes: {} },
@@ -72,6 +73,7 @@ async function laadData() {
     db.fetchRecipes(), db.fetchWeekmenu(), db.fetchKoelkast(), db.fetchInstellingen(),
     db.fetchKenmerkOpties(), db.fetchTags(), db.fetchIngredients(), db.fetchEenheden(), db.fetchAfdelingen(), db.fetchGekookt()
   ]);
+  state.weekmenuExtra = await db.fetchWeekmenuExtra();
   state.recipes = recipes;
   state.weekmenu = weekmenu;
   state.fridge = fridge;
@@ -165,6 +167,16 @@ async function onContainerChange(e) {
   if (t && t.matches && t.matches('[data-prompt-extra]')) {
     try { await db.updateInstellingen({ prompt_extra: t.value }); }
     catch (err) { console.error(err); if (state.modal) { state.modal.error = 'Je extra regels konden niet worden bewaard (is schema.sql opnieuw gedraaid?). Ze werken wel voor deze keer.'; rerender(); } }
+    return;
+  }
+  if (t && t.matches && t.matches('[data-pick-alles]') && state.modal && state.modal.type === 'pick') {
+    state.modal.alles = t.checked;
+    rerender();
+    return;
+  }
+  if (t && t.matches && t.matches('[data-surprise-extra]') && state.modal && state.modal.type === 'surprise') {
+    state.modal.metExtra = t.checked;
+    rerender();
     return;
   }
   if (t && t.matches && t.matches('[data-surprise-dag]') && state.modal && state.modal.type === 'surprise') {
@@ -276,7 +288,7 @@ function renderModalRoot() {
     if (state.modal.type === 'add') html += renderAddModal();
     else if (state.modal.type === 'view') html += renderViewModal(getRecipe(state.modal.id));
     else if (state.modal.type === 'edit') html += renderEditModal(getRecipe(state.modal.id));
-    else if (state.modal.type === 'pick') html += renderPickModal(state.modal.day);
+    else if (state.modal.type === 'pick') html += renderPickModal(state.modal.day, state.modal.slot);
     else if (state.modal.type === 'manage') html += renderManageModal();
     else if (state.modal.type === 'shop-item') html += renderShopItemModal(state.modal.key);
     else if (state.modal.type === 'share') html += renderShareModal();
@@ -535,7 +547,7 @@ function renderReceptenResults() {
 
 // ─────────────────────────────────────────── Tab: Weekmenu
 function renderWeekmenu() {
-  const filled = DAGEN.filter((d) => state.weekmenu[d]).length;
+  const filled = DAGEN.filter((d) => state.weekmenu[d] || heeftExtra(d)).length;
   return `
     <div class="card mb-4" style="padding:16px">
       <div class="flex justify-between items-center flex-wrap gap-3">
@@ -568,6 +580,36 @@ function renderWeekmenu() {
       </div>` : ''}
     <div class="week-grid">${DAGEN.map((d) => renderWeekDay(d)).join('')}</div>
   `;
+}
+
+function heeftExtra(dag) {
+  const e = state.weekmenuExtra[dag];
+  return !!e && Object.keys(e).some((k) => e[k]);
+}
+
+function renderWeekExtra(dag) {
+  const e = state.weekmenuExtra[dag] || {};
+  const rijen = WEEK_SLOTS.filter((s) => e[s.key]).map((s) => {
+    const r = getRecipe(e[s.key].recipeId);
+    if (!r) return '';
+    const p = e[s.key].personen || r.personen || 1;
+    return `
+      <div class="week-extra">
+        <div class="flex items-center gap-2" style="justify-content:space-between">
+          <span class="week-extra-label">${s.kort}</span>
+          <button class="btn btn-outline btn-icon btn-sm" data-action="remove-extra" data-day="${dag}" data-slot="${s.key}" aria-label="Verwijder ${s.gang.toLowerCase()}">${icon('x')}</button>
+        </div>
+        <div class="week-extra-titel" data-action="open-view" data-id="${r.id}" title="Open recept">${escapeHtml(r.titel)}</div>
+        <div class="stepper stepper-sm">
+          <button data-action="extra-personen-min" data-day="${dag}" data-slot="${s.key}">${icon('minus')}</button>
+          <span class="mono">${p}</span>
+          <button data-action="extra-personen-plus" data-day="${dag}" data-slot="${s.key}">${icon('plus')}</button>
+        </div>
+      </div>`;
+  }).join('');
+  const knoppen = WEEK_SLOTS.filter((s) => !e[s.key]).map((s) =>
+    `<button class="btn btn-outline btn-sm week-plus" data-action="open-pick-extra" data-day="${dag}" data-slot="${s.key}" title="Voeg ${s.gang.toLowerCase()} toe">+ ${s.kort}</button>`).join('');
+  return `${rijen}${knoppen ? `<div class="week-plus-rij">${knoppen}</div>` : ''}`;
 }
 
 function dagGekookt(dag, recipe) {
@@ -608,6 +650,7 @@ function renderWeekDay(dag) {
           ${icon('plus')}<span style="margin-top:4px">Kies recept</span>
         </button>
       `}
+      ${renderWeekExtra(dag)}
     </div>
   `;
 }
@@ -648,7 +691,7 @@ function renderKoelkastResults() {
 // met Thuis/Alles (basisvoorraad verborgen of niet) en de koelkast.
 function getShoppingView() {
   const fridgeNames = state.fridge.map((f) => f.naam);
-  const list = buildShoppingList(state.weekmenu, state.recipes, fridgeNames);
+  const list = buildShoppingList(state.weekmenu, state.recipes, fridgeNames, state.weekmenuExtra);
   const thuis = state.instellingen.boodschappen_thuis !== false;
   const byIng = Object.fromEntries(state.ingredients.map((i) => [i.id, i]));
   const isBasis = (item) => !!(item.ingredientId && byIng[item.ingredientId] && byIng[item.ingredientId].altijd_in_huis);
@@ -945,6 +988,8 @@ function renderSurpriseModal() {
           <label class="field-label">Maximale totale tijd (minuten, leeg = geen grens)</label>
           <input class="input" type="number" min="0" data-surprise-tijd placeholder="bijv. 45" value="${escapeHtml(m.maxTijd || '')}">
         </div>
+        <label class="share-optie mt-3"><input type="checkbox" data-surprise-extra ${m.metExtra ? 'checked' : ''}>
+          <span>Kies ook een voorgerecht en een nagerecht<span class="text-sm text-soft"> — voor dezelfde dagen, uit je recepten met die gang</span></span></label>
         <p class="text-sm text-soft mt-3">Ik geef voorrang aan favorieten, recepten die je lang niet gekookt hebt en recepten met veel uit je koelkast, en neem nooit een recept dat al in je week staat.</p>
         ${m.error ? `<div class="mt-4">${bannerError(m.error)}</div>` : ''}
         <div class="flex justify-end gap-2 mt-4">
@@ -962,9 +1007,19 @@ function weekStand(zonderDagen) {
   return week;
 }
 
+// Kiest voor elke dag een recept van één gang (voor/na), zonder een recept dat al in die gang staat.
+function voorstelExtra(slot, dagen) {
+  const week = {};
+  DAGEN.forEach((d) => { const e = state.weekmenuExtra[d] && state.weekmenuExtra[d][slot.key]; week[d] = e && !dagen.includes(d) ? e.recipeId : null; });
+  return verrasVoorstel({
+    recipes: state.recipes.filter((r) => (r.gang || 'Hoofdgerecht') === slot.gang), week, dagen, maxTijd: 0,
+    laatstGekookt: (id) => kookStats(id).laatst, fridgeNames: state.fridge.map((f) => f.naam), uitsluiten: []
+  }).picks;
+}
+
 function voorstelVoor(dagen, maxTijd, uitsluiten) {
   return verrasVoorstel({
-    recipes: state.recipes, week: weekStand(dagen), dagen, maxTijd,
+    recipes: state.recipes.filter((r) => (r.gang || 'Hoofdgerecht') === 'Hoofdgerecht'), week: weekStand(dagen), dagen, maxTijd,
     laatstGekookt: (id) => kookStats(id).laatst, fridgeNames: state.fridge.map((f) => f.naam), uitsluiten
   });
 }
@@ -980,9 +1035,16 @@ function weekmenuTekst() {
       gepland++;
       const personen = entry.personen || recipe.personen;
       regels.push(`${DAG_NAMEN[d]}: ${recipe.titel} (${personen} pers., ${recipe.bereidingstijd} min)`);
-    } else {
+    } else if (!heeftExtra(d)) {
       regels.push(`${DAG_NAMEN[d]}: nog niets gepland`);
+    } else {
+      regels.push(`${DAG_NAMEN[d]}:`);
     }
+    WEEK_SLOTS.forEach((s) => {
+      const e = state.weekmenuExtra[d] && state.weekmenuExtra[d][s.key];
+      const r = e ? getRecipe(e.recipeId) : null;
+      if (r) { gepland++; regels.push(`   ${s.gang}: ${r.titel} (${e.personen || r.personen} pers.)`); }
+    });
   });
   return gepland ? regels.join('\n') : '';
 }
@@ -1020,7 +1082,7 @@ function renderShareModal() {
 
 function renderShopItemModal(key) {
   const fridgeNames = state.fridge.map((f) => f.naam);
-  const item = buildShoppingList(state.weekmenu, state.recipes, fridgeNames).find((i) => i.key === key);
+  const item = buildShoppingList(state.weekmenu, state.recipes, fridgeNames, state.weekmenuExtra).find((i) => i.key === key);
   if (!item) return '';
   const fmt = (b) => (b.hoeveelheid != null ? `${b.hoeveelheid} ${escapeHtml(item.eenheid)}`.trim() : '<span class="text-soft">naar smaak</span>');
   return `
@@ -1034,7 +1096,7 @@ function renderShopItemModal(key) {
         ${item.bronnen.map((b) => `
           <div class="flex items-center gap-2 mb-2" style="justify-content:space-between">
             <button class="btn btn-outline btn-sm" style="text-align:left;flex:1" data-action="open-view" data-id="${b.recipeId}">
-              <span class="mono text-soft" style="font-size:11px">${DAG_NAMEN[b.dag]}</span> ${escapeHtml(b.titel)}
+              <span class="mono text-soft" style="font-size:11px">${DAG_NAMEN[b.dag]}${b.gang ? ' · ' + ((WEEK_SLOTS.find((s) => s.key === b.gang) || {}).kort || '') : ''}</span> ${escapeHtml(b.titel)}
             </button>
             <span class="mono text-sm">${fmt(b)}</span>
           </div>`).join('')}
@@ -1491,7 +1553,7 @@ function renderViewModal(recipe) {
   const factor = recipe.personen > 0 ? vp / recipe.personen : 1;
   const fridgeNames = state.fridge.map((f) => f.naam);
   const match = fridgeMatchForRecipe(recipe, fridgeNames);
-  const planDay = state.planDay || DAGEN.find((d) => !state.weekmenu[d]) || 'Ma';
+  const planDay = state.planDay || DAGEN.find((d) => !state.weekmenu[d]) || DAGEN[0];
   return `
     <div class="modal-backdrop">
       <div class="modal-card">
@@ -1568,14 +1630,19 @@ function renderEditModal(recipe) {
 }
 
 // ─────────────────────────────────────────── Modal: dag kiezen voor weekmenu
-function renderPickModal(day) {
+function renderPickModal(day, slotKey) {
+  const slot = slotKey ? WEEK_SLOTS.find((s) => s.key === slotKey) : null;
   return `
     <div class="modal-backdrop">
       <div class="modal-card wide">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="display" style="font-size:18px;margin:0">Kies recept voor ${DAG_NAMEN[day]}</h2>
+          <h2 class="display" style="font-size:18px;margin:0">${slot ? `Kies ${slot.gang.toLowerCase()}` : 'Kies recept'} voor ${DAG_NAMEN[day]}</h2>
           <button class="btn btn-outline btn-icon" data-action="close-modal">${icon('x')}</button>
         </div>
+        ${slot ? `<div class="flex gap-2 mb-3" role="group" aria-label="Welke recepten tonen">
+          <button class="btn btn-sm ${state.modal.alles ? 'btn-outline' : 'btn-primary'}" data-action="pick-alles" data-waarde="0">${icon('utensils')} ${slot.gang}en</button>
+          <button class="btn btn-sm ${state.modal.alles ? 'btn-primary' : 'btn-outline'}" data-action="pick-alles" data-waarde="1">${icon('list')} Alle recepten</button>
+        </div>` : ''}
         <div id="pick-filterbar" class="mb-4">${renderFilterBarInner(true)}</div>
         <div id="pick-results">${renderPickResults()}</div>
       </div>
@@ -1584,7 +1651,10 @@ function renderPickModal(day) {
 }
 
 function renderPickResults() {
-  let list = sortRecipes(filterRecipes(state.recipes, state.filters), state.filters.sort);
+  const pm = state.modal && state.modal.type === 'pick' ? state.modal : null;
+  const pslot = pm && pm.slot && !pm.alles ? WEEK_SLOTS.find((s) => s.key === pm.slot) : null;
+  const basisLijst = pslot ? state.recipes.filter((r) => (r.gang || 'Hoofdgerecht') === pslot.gang) : state.recipes;
+  let list = sortRecipes(filterRecipes(basisLijst, state.filters), state.filters.sort);
   const fridgeNames = state.fridge.map((f) => f.naam);
   if (state.pickerSortFridge) {
     list = list.map((r) => ({ r, m: fridgeMatchForRecipe(r, fridgeNames) })).sort((a, b) => b.m.pct - a.m.pct).map((x) => x.r);
@@ -1946,7 +2016,10 @@ async function handleAction(action, el) {
         onConfirm: async () => {
           await db.deleteRecipe(recipe.id);
           state.recipes = state.recipes.filter((r) => r.id !== recipe.id);
-          DAGEN.forEach((d) => { if (state.weekmenu[d] && state.weekmenu[d].recipeId === recipe.id) state.weekmenu[d] = null; });
+          DAGEN.forEach((d) => {
+            if (state.weekmenu[d] && state.weekmenu[d].recipeId === recipe.id) state.weekmenu[d] = null;
+            WEEK_SLOTS.forEach((s) => { if (state.weekmenuExtra[d] && state.weekmenuExtra[d][s.key] && state.weekmenuExtra[d][s.key].recipeId === recipe.id) delete state.weekmenuExtra[d][s.key]; });
+          });
           state.confirm = null;
           state.modal = null;
           rerender();
@@ -1979,6 +2052,12 @@ async function handleAction(action, el) {
             if (state.weekmenu[d]) {
               await db.setWeekmenuDag(d, null);
               state.weekmenu[d] = null;
+            }
+            for (const s of WEEK_SLOTS) {
+              if (state.weekmenuExtra[d] && state.weekmenuExtra[d][s.key]) {
+                await db.setWeekmenuExtra(d, s.key, null);
+                delete state.weekmenuExtra[d][s.key];
+              }
             }
           }
           state.confirm = null;
@@ -2071,7 +2150,7 @@ async function handleAction(action, el) {
     case 'open-surprise': {
       const dagen = {};
       DAGEN.forEach((d) => { dagen[d] = !state.weekmenu[d]; });
-      state.modal = { type: 'surprise', dagen, maxTijd: '', error: '' };
+      state.modal = { type: 'surprise', dagen, maxTijd: '', metExtra: false, error: '' };
       rerender();
       break;
     }
@@ -2096,9 +2175,24 @@ async function handleAction(action, el) {
         await db.setWeekmenuDag(d, picks[d], personen);
         state.weekmenu[d] = { recipeId: picks[d], personen };
       }
+      const undoExtra = {};
+      let extraAantal = 0;
+      if (m.metExtra) {
+        for (const slot of WEEK_SLOTS.filter((s) => s.key !== 'bij')) {
+          const picksX = voorstelExtra(slot, gekozen);
+          for (const d of Object.keys(picksX)) {
+            const prevE = state.weekmenuExtra[d] && state.weekmenuExtra[d][slot.key] || null;
+            (undoExtra[d] = undoExtra[d] || {})[slot.key] = prevE;
+            await db.setWeekmenuExtra(d, slot.key, picksX[d], personen);
+            state.weekmenuExtra[d] = { ...(state.weekmenuExtra[d] || {}), [slot.key]: { recipeId: picksX[d], personen } };
+            extraAantal++;
+          }
+        }
+      }
       let melding = `Voorstel ingevuld voor ${gekozen.length} ${gekozen.length === 1 ? 'dag' : 'dagen'}.`;
+      if (m.metExtra) melding += extraAantal ? ` Daarbij ${extraAantal} voor- en nagerechten.` : ' Er waren geen (andere) voor- of nagerechten beschikbaar. Geef recepten die gang via Bewerken.';
       if (onvolledig.length) melding += ` Voor ${onvolledig.map((d) => DAG_NAMEN[d]).join(', ')} was geen passend recept meer.`;
-      state.surprise = { undo, ids: { ...picks }, melding, maxTijd };
+      state.surprise = { undo, undoExtra, ids: { ...picks }, melding, maxTijd };
       state.modal = null;
       rerender();
       break;
@@ -2123,6 +2217,15 @@ async function handleAction(action, el) {
         const prev = undo[d];
         await db.setWeekmenuDag(d, prev ? prev.recipeId : null, prev ? prev.personen : null);
         state.weekmenu[d] = prev;
+      }
+      const ue = state.surprise ? (state.surprise.undoExtra || {}) : {};
+      for (const d of Object.keys(ue)) {
+        for (const k of Object.keys(ue[d])) {
+          const prevE = ue[d][k];
+          await db.setWeekmenuExtra(d, k, prevE ? prevE.recipeId : null, prevE ? prevE.personen : null);
+          state.weekmenuExtra[d] = { ...(state.weekmenuExtra[d] || {}) };
+          if (prevE) state.weekmenuExtra[d][k] = prevE; else delete state.weekmenuExtra[d][k];
+        }
       }
       state.surprise = null;
       rerender();
@@ -2211,10 +2314,49 @@ async function handleAction(action, el) {
       break;
     }
 
+    case 'pick-alles':
+      state.modal.alles = el.dataset.waarde === '1';
+      rerender();
+      break;
+
+    case 'open-pick-extra':
+      state.modal = { type: 'pick', day: el.dataset.day, slot: el.dataset.slot, alles: false };
+      rerender();
+      break;
+
+    case 'remove-extra': {
+      const { day, slot } = el.dataset;
+      await db.setWeekmenuExtra(day, slot, null);
+      if (state.weekmenuExtra[day]) delete state.weekmenuExtra[day][slot];
+      rerender();
+      break;
+    }
+
+    case 'extra-personen-min':
+    case 'extra-personen-plus': {
+      const { day, slot } = el.dataset;
+      const entry = state.weekmenuExtra[day] && state.weekmenuExtra[day][slot];
+      if (!entry) break;
+      const base = entry.personen || (getRecipe(entry.recipeId) || {}).personen || 1;
+      const next = Math.max(1, base + (action === 'extra-personen-plus' ? 1 : -1));
+      state.weekmenuExtra[day][slot] = { ...entry, personen: next };
+      await db.setWeekmenuExtraPersonen(day, slot, next);
+      rerender();
+      break;
+    }
+
     case 'pick-recipe': {
       const day = state.modal.day;
       const recipeId = el.dataset.id;
       const personen = state.instellingen.huishoud_personen;
+      if (state.modal.slot) {
+        const slot = state.modal.slot;
+        await db.setWeekmenuExtra(day, slot, recipeId, personen);
+        state.weekmenuExtra[day] = { ...(state.weekmenuExtra[day] || {}), [slot]: { recipeId, personen } };
+        state.modal = null;
+        rerender();
+        break;
+      }
       await db.setWeekmenuDag(day, recipeId, personen);
       state.weekmenu[day] = { recipeId, personen };
       state.modal = null;

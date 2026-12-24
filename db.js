@@ -210,6 +210,7 @@ let demoRecipes = demoSeedRecipes.map((r, idx) => ({
 }));
 
 let demoWeekmenu = { Ma: null, Di: null, Wo: null, Do: null, Vr: null, Za: null, Zo: null };
+let demoWeekmenuExtra = {};
 let demoKoelkast = [];
 let demoInstellingen = { id: 1, huishoud_personen: 2, boodschappen_vinkjes: {}, boodschappen_thuis: true, prompt_extra: '' };
 
@@ -444,6 +445,45 @@ export async function setWeekmenuPersonen(dag, personen) {
     return;
   }
   const { error } = await supabase.from('weekmenu').update({ personen }).eq('dag', dag);
+  check(error);
+}
+
+// Extra gangen: { Zo: { voor: { recipeId, personen }, na: {...} } }
+export async function fetchWeekmenuExtra() {
+  if (DEMO_MODE) return JSON.parse(JSON.stringify(demoWeekmenuExtra));
+  const { data, error } = await supabase.from('weekmenu_extra').select('*');
+  check(error);
+  const map = {};
+  data.forEach((row) => {
+    (map[row.dag] = map[row.dag] || {})[row.gang] = { recipeId: row.recipe_id, personen: row.personen || null };
+  });
+  return map;
+}
+
+// recipeId null = deze extra gang weghalen.
+export async function setWeekmenuExtra(dag, gang, recipeId, personen) {
+  if (DEMO_MODE) {
+    demoWeekmenuExtra[dag] = demoWeekmenuExtra[dag] || {};
+    if (recipeId) demoWeekmenuExtra[dag][gang] = { recipeId, personen: personen || null };
+    else delete demoWeekmenuExtra[dag][gang];
+    return;
+  }
+  if (!recipeId) {
+    const { error } = await supabase.from('weekmenu_extra').delete().eq('dag', dag).eq('gang', gang);
+    check(error);
+    return;
+  }
+  const { error } = await supabase.from('weekmenu_extra')
+    .upsert({ dag, gang, recipe_id: recipeId, personen: personen || null }, { onConflict: 'dag,gang' });
+  check(error);
+}
+
+export async function setWeekmenuExtraPersonen(dag, gang, personen) {
+  if (DEMO_MODE) {
+    if (demoWeekmenuExtra[dag] && demoWeekmenuExtra[dag][gang]) demoWeekmenuExtra[dag][gang].personen = personen;
+    return;
+  }
+  const { error } = await supabase.from('weekmenu_extra').update({ personen }).eq('dag', dag).eq('gang', gang);
   check(error);
 }
 

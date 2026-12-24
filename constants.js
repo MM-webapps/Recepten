@@ -6,6 +6,14 @@
 export const DEFAULT_GANG_OPTIONS = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Nagerecht'];
 export const STANDAARD_GANG = 'Hoofdgerecht';
 
+// Extra gangen per weekmenu-dag naast het hoofdgerecht. De sleutel staat vast in de
+// database; 'gang' is de naam van de recept-gang waaruit je in de keuzelijst kiest.
+export const WEEK_SLOTS = [
+  { key: 'voor', gang: 'Voorgerecht', kort: 'Voor' },
+  { key: 'bij', gang: 'Bijgerecht', kort: 'Bij' },
+  { key: 'na', gang: 'Nagerecht', kort: 'Na' }
+];
+
 export const DEFAULT_BASIS_OPTIONS = [
   'Aardappel', 'Pasta', 'Rijst', 'Wraps/Tortilla', 'Brood',
   'Peulvruchten', 'Noedels', 'Couscous/Bulgur', 'Overig'

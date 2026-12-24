@@ -390,3 +390,16 @@ insert into kenmerk_opties (categorie, naam, volgorde) values
   ('gang','Voorgerecht',1), ('gang','Hoofdgerecht',2), ('gang','Bijgerecht',3), ('gang','Nagerecht',4)
 on conflict (categorie, naam) do nothing;
 alter table recipes add column if not exists gang text not null default 'Hoofdgerecht';
+
+-- Release 12 (stap 2): extra gangen per weekmenu-dag (voor-, bij- en nagerecht).
+-- Het hoofdgerecht blijft in de tabel weekmenu staan.
+create table if not exists weekmenu_extra (
+  dag       text not null check (dag in ('Ma','Di','Wo','Do','Vr','Za','Zo')),
+  gang      text not null check (gang in ('voor','bij','na')),
+  recipe_id uuid not null references recipes(id) on delete cascade,
+  personen  integer,
+  primary key (dag, gang)
+);
+alter table weekmenu_extra enable row level security;
+drop policy if exists "weekmenu_extra_open" on weekmenu_extra;
+create policy "weekmenu_extra_open" on weekmenu_extra for all using (true) with check (true);
