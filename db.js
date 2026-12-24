@@ -7,7 +7,7 @@
 // bij een herlaad van de pagina).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { DEFAULT_BASIS_OPTIONS, DEFAULT_PROTEINE_OPTIONS, DEFAULT_KEUKEN_OPTIONS, DEFAULT_EENHEDEN, DEFAULT_AFDELINGEN } from './constants.js';
+import { DEFAULT_BASIS_OPTIONS, DEFAULT_PROTEINE_OPTIONS, DEFAULT_KEUKEN_OPTIONS, DEFAULT_GANG_OPTIONS, DEFAULT_EENHEDEN, DEFAULT_AFDELINGEN } from './constants.js';
 import { normalizeEenheid, normName, suggestAfdeling } from './utils.js';
 
 export const DEMO_MODE =
@@ -198,6 +198,7 @@ const demoSeedRecipes = [
 let demoRecipes = demoSeedRecipes.map((r, idx) => ({
   id: uuid(),
   titel: r.titel,
+  gang: r.gang || 'Hoofdgerecht',
   basis: r.basis,
   proteine: r.proteine,
   keuken: r.keuken,
@@ -213,6 +214,7 @@ let demoKoelkast = [];
 let demoInstellingen = { id: 1, huishoud_personen: 2, boodschappen_vinkjes: {}, boodschappen_thuis: true, prompt_extra: '' };
 
 let demoKenmerkOpties = [
+  ...DEFAULT_GANG_OPTIONS.map((naam, i) => ({ id: uuid(), categorie: 'gang', naam, volgorde: i + 1 })),
   ...DEFAULT_BASIS_OPTIONS.map((naam, i) => ({ id: uuid(), categorie: 'basis', naam, volgorde: i + 1 })),
   ...DEFAULT_PROTEINE_OPTIONS.map((naam, i) => ({ id: uuid(), categorie: 'proteine', naam, volgorde: i + 1 })),
   ...DEFAULT_KEUKEN_OPTIONS.map((naam, i) => ({ id: uuid(), categorie: 'keuken', naam, volgorde: i + 1 }))

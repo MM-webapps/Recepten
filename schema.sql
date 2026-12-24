@@ -55,7 +55,7 @@ on conflict (id) do nothing;
 -- Vervangt de eerder hardgecodeerde lijstjes: nu beheerbaar vanuit de app.
 create table if not exists kenmerk_opties (
   id         uuid primary key default gen_random_uuid(),
-  categorie  text not null check (categorie in ('basis','proteine','keuken')),
+  categorie  text not null check (categorie in ('gang','basis','proteine','keuken')),
   naam       text not null,
   volgorde   integer not null default 0,
   unique (categorie, naam)
@@ -382,3 +382,11 @@ do $$ begin
     alter publication supabase_realtime add table public.instellingen;
   end if;
 end $$;
+
+-- Release 12: gang per recept (voorgerecht, hoofdgerecht, bijgerecht, nagerecht).
+alter table kenmerk_opties drop constraint if exists kenmerk_opties_categorie_check;
+alter table kenmerk_opties add constraint kenmerk_opties_categorie_check check (categorie in ('gang','basis','proteine','keuken'));
+insert into kenmerk_opties (categorie, naam, volgorde) values
+  ('gang','Voorgerecht',1), ('gang','Hoofdgerecht',2), ('gang','Bijgerecht',3), ('gang','Nagerecht',4)
+on conflict (categorie, naam) do nothing;
+alter table recipes add column if not exists gang text not null default 'Hoofdgerecht';

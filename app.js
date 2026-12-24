@@ -9,7 +9,7 @@ const state = {
   weekmenu: { Ma: null, Di: null, Wo: null, Do: null, Vr: null, Za: null, Zo: null },
   fridge: [],
   instellingen: { huishoud_personen: 2, boodschappen_vinkjes: {} },
-  kenmerkOpties: { basis: [], proteine: [], keuken: [] },
+  kenmerkOpties: { gang: [], basis: [], proteine: [], keuken: [] },
   tags: [],
   ingredients: [],
   afdelingen: [],
@@ -27,12 +27,13 @@ const state = {
   confirm: null
 };
 
+function gangNamen() { return state.kenmerkOpties.gang.map((o) => o.naam); }
 function basisNamen() { return state.kenmerkOpties.basis.map((o) => o.naam); }
 function proteineNamen() { return state.kenmerkOpties.proteine.map((o) => o.naam); }
 function keukenNamen() { return state.kenmerkOpties.keuken.map((o) => o.naam); }
 
 function newFilters() {
-  return { basis: '', proteine: '', keuken: '', tag: '', maxTijd: '', zoek: '', favoriet: false, sort: '' };
+  return { gang: '', basis: '', proteine: '', keuken: '', tag: '', maxTijd: '', zoek: '', favoriet: false, sort: '' };
 }
 
 const root = document.getElementById('app');
@@ -76,6 +77,7 @@ async function laadData() {
   state.fridge = fridge;
   state.instellingen = instellingen;
   state.kenmerkOpties = {
+    gang: kenmerkOptiesRaw.filter((o) => o.categorie === 'gang'),
     basis: kenmerkOptiesRaw.filter((o) => o.categorie === 'basis'),
     proteine: kenmerkOptiesRaw.filter((o) => o.categorie === 'proteine'),
     keuken: kenmerkOptiesRaw.filter((o) => o.categorie === 'keuken')
@@ -319,6 +321,12 @@ function renderHeaderNav() {
 }
 
 // ─────────────────────────────────────────── Kenmerk-pills & kaarten
+// Op de kaart tonen we de gang alleen als het geen hoofdgerecht is; in het detailscherm altijd.
+function gangPill(recipe, altijd) {
+  const g = recipe.gang || 'Hoofdgerecht';
+  return altijd || g !== 'Hoofdgerecht' ? renderPill('gang', g) : '';
+}
+
 function renderPill(field, value) {
   const s = KENMERK_STYLE[field];
   return `<span class="pill" style="background:${s.bg};color:${s.color}">${icon(s.icon)}${escapeHtml(value)}</span>`;
@@ -392,7 +400,7 @@ function renderRecipeCard(recipe, matchInfo, action) {
     <div class="card recipe-card" data-action="${action || 'open-view'}" data-id="${recipe.id}">
       <h3 class="display">${recipe.favoriet ? `<span class="fav-hart">♥</span> ` : ''}${escapeHtml(recipe.titel)}</h3>
       <div class="pills">
-        ${renderPill('basis', recipe.basis)}${renderPill('proteine', recipe.proteine)}${renderPill('keuken', recipe.keuken)}
+        ${gangPill(recipe)}${renderPill('basis', recipe.basis)}${renderPill('proteine', recipe.proteine)}${renderPill('keuken', recipe.keuken)}
       </div>
       ${tags.length ? `<div class="pills mb-2">${tags.map((t) => `<span class="tag-chip-sm">${escapeHtml(t.naam)}</span>`).join('')}</div>` : ''}
       <div class="recipe-meta mono">
@@ -431,13 +439,14 @@ function optionListHtml(options, value) {
 
 function renderFilterBarInner(showSortFridge) {
   const f = state.filters;
-  const active = f.basis || f.proteine || f.keuken || f.tag || f.maxTijd || f.zoek || f.favoriet || f.sort;
+  const active = f.gang || f.basis || f.proteine || f.keuken || f.tag || f.maxTijd || f.zoek || f.favoriet || f.sort;
   return `
     <div class="card flex flex-wrap items-end gap-3" style="padding:14px">
       <div style="flex:1;min-width:160px">
         <label class="field-label">Zoeken</label>
         <input class="input" name="f-zoek" placeholder="Titel of ingrediënt..." value="${escapeHtml(f.zoek)}">
       </div>
+      <div><label class="field-label">Gang</label><select class="input" name="f-gang">${optionListHtml(gangNamen(), f.gang)}</select></div>
       <div><label class="field-label">Basis</label><select class="input" name="f-basis">${optionListHtml(basisNamen(), f.basis)}</select></div>
       <div><label class="field-label">Proteïne</label><select class="input" name="f-proteine">${optionListHtml(proteineNamen(), f.proteine)}</select></div>
       <div><label class="field-label">Keuken</label><select class="input" name="f-keuken">${optionListHtml(keukenNamen(), f.keuken)}</select></div>
@@ -453,6 +462,7 @@ function renderFilterBarInner(showSortFridge) {
 
 function filterRecipes(recipes, filters) {
   return recipes.filter((r) => {
+    if (filters.gang && (r.gang || 'Hoofdgerecht') !== filters.gang) return false;
     if (filters.basis && r.basis !== filters.basis) return false;
     if (filters.proteine && r.proteine !== filters.proteine) return false;
     if (filters.keuken && r.keuken !== filters.keuken) return false;
@@ -485,6 +495,7 @@ function wireFilterBar(barId, resultsId, renderResultsFn) {
   };
   const hasSortFridge = !!bar.querySelector('[name="f-sortfridge"]');
   const zoek = bar.querySelector('[name="f-zoek"]');
+  const gang = bar.querySelector('[name="f-gang"]');
   const basis = bar.querySelector('[name="f-basis"]');
   const proteine = bar.querySelector('[name="f-proteine"]');
   const keuken = bar.querySelector('[name="f-keuken"]');
@@ -497,6 +508,7 @@ function wireFilterBar(barId, resultsId, renderResultsFn) {
   if (favBox) favBox.addEventListener('change', () => { state.filters.favoriet = favBox.checked; rebuildBar(hasSortFridge); });
   if (zoek) zoek.addEventListener('input', () => { state.filters.zoek = zoek.value; refresh(); });
   if (maxTijd) maxTijd.addEventListener('input', () => { state.filters.maxTijd = maxTijd.value; refresh(); });
+  if (gang) gang.addEventListener('change', () => { state.filters.gang = gang.value; rebuildBar(hasSortFridge); });
   if (basis) basis.addEventListener('change', () => { state.filters.basis = basis.value; rebuildBar(hasSortFridge); });
   if (proteine) proteine.addEventListener('change', () => { state.filters.proteine = proteine.value; rebuildBar(hasSortFridge); });
   if (keuken) keuken.addEventListener('change', () => { state.filters.keuken = keuken.value; rebuildBar(hasSortFridge); });
@@ -1133,6 +1145,7 @@ function renderRecipeFormFields(initialRecipe, opts) {
         <input class="input" name="titel" value="${escapeHtml(r.titel || '')}" placeholder="Bijv. Kip-kerrie met rijst" required>
       </div>
       <div class="grid mb-3">
+        ${selectFieldHtml('Gang', 'gang', gangNamen(), r.gang || 'Hoofdgerecht')}
         ${selectFieldHtml('Basis', 'basis', basisNamen(), r.basis)}
         ${selectFieldHtml('Proteïne', 'proteine', proteineNamen(), r.proteine)}
         ${selectFieldHtml('Keuken', 'keuken', keukenNamen(), r.keuken)}
@@ -1228,6 +1241,7 @@ async function handleRecipeFormSubmit(e) {
 
   const payload = {
     titel,
+    gang: fd.get('gang') || 'Hoofdgerecht',
     basis: fd.get('basis'),
     proteine: fd.get('proteine'),
     keuken: fd.get('keuken'),
@@ -1337,7 +1351,7 @@ function renderAddModal() {
 
 function huidigePrompt() {
   return buildAiPrompt({
-    basis: basisNamen(), proteine: proteineNamen(), keuken: keukenNamen(),
+    gang: gangNamen(), basis: basisNamen(), proteine: proteineNamen(), keuken: keukenNamen(),
     afdelingen: state.afdelingen.map((x) => x.naam),
     eenheden: state.eenheden.map((x) => x.naam),
     extra: state.instellingen.prompt_extra || '',
@@ -1352,7 +1366,7 @@ async function handleJsonFile(file) {
   try {
     const text = await file.text();
     const raw = JSON.parse(text);
-    const basis = basisNamen(), proteine = proteineNamen(), keuken = keukenNamen();
+    const gang = gangNamen(), basis = basisNamen(), proteine = proteineNamen(), keuken = keukenNamen();
     if (Array.isArray(raw)) {
       const m = state.modal;
       m.step = 'bezig';
@@ -1366,7 +1380,7 @@ async function handleJsonFile(file) {
           m.voortgang.huidig = titel;
           rerender();
           try {
-            const r = normalizeRecipeJson(raw[i], basis, proteine, keuken);
+            const r = normalizeRecipeJson(raw[i], basis, proteine, keuken, gang);
             titel = r.titel;
             saved.push(await db.saveRecipe(r, ctx));
             m.voortgang.resultaten.push({ ok: true, titel });
@@ -1388,7 +1402,7 @@ async function handleJsonFile(file) {
       rerender();
       return;
     }
-    const recipe = normalizeRecipeJson(raw, basis, proteine, keuken);
+    const recipe = normalizeRecipeJson(raw, basis, proteine, keuken, gang);
     state.modal.draftRecipe = recipe;
     state.modal.step = 'vorm';
     rerender();
@@ -1496,7 +1510,7 @@ function renderViewModal(recipe) {
             ? `<a href="${escapeHtml(b.url)}" target="_blank" rel="noreferrer" class="recipe-bron-detail">${inhoud}</a>`
             : `<div class="recipe-bron-detail">${inhoud}</div>`;
         })()}
-        <div class="pills mb-3">${renderPill('basis', recipe.basis)}${renderPill('proteine', recipe.proteine)}${renderPill('keuken', recipe.keuken)}</div>
+        <div class="pills mb-3">${gangPill(recipe, true)}${renderPill('basis', recipe.basis)}${renderPill('proteine', recipe.proteine)}${renderPill('keuken', recipe.keuken)}</div>
         ${(recipe.tags || []).length ? `<div class="pills mb-3">${recipe.tags.map((t) => `<span class="tag-chip-sm">${escapeHtml(t.naam)}</span>`).join('')}</div>` : ''}
         <div class="flex gap-4 mb-4 flex-wrap">
           ${renderTijdBlok(recipe)}
@@ -1598,6 +1612,7 @@ const MANAGE_PLACEHOLDER = { tags: 'tag', ingredienten: 'ingrediënt', eenheden:
 function renderManageModal() {
   const m = state.modal;
   const tabs = [
+    { key: 'gang', label: 'Gang' },
     { key: 'basis', label: 'Basis' },
     { key: 'proteine', label: 'Proteïne' },
     { key: 'keuken', label: 'Keuken' },

@@ -163,7 +163,7 @@ function normalizeOnderdeel(raw) {
 // nieuwe schema (met "onderdelen") als het oude platte schema (met
 // "ingredienten"/"instructies" direct op het recept) — dat laatste wordt
 // automatisch als één naamloos onderdeel behandeld.
-export function normalizeRecipeJson(raw, basisOptions, proteineOptions, keukenOptions) {
+export function normalizeRecipeJson(raw, basisOptions, proteineOptions, keukenOptions, gangOptions) {
   raw = raw || {};
   const minuten = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
   const voor = minuten(raw.voorbereidingstijd);
@@ -180,6 +180,7 @@ export function normalizeRecipeJson(raw, basisOptions, proteineOptions, keukenOp
     : [normalizeOnderdeel({ naam: '', ingredienten: raw.ingredienten, instructies: raw.instructies })];
   return {
     titel: raw.titel ? String(raw.titel).trim() : 'Naamloos recept',
+    gang: pick(raw.gang, gangOptions || [], (gangOptions || []).includes('Hoofdgerecht') ? 'Hoofdgerecht' : (gangOptions || ['Hoofdgerecht'])[0]),
     basis: pick(raw.basis, basisOptions, basisOptions[basisOptions.length - 1]),
     proteine: pick(raw.proteine, proteineOptions, proteineOptions[proteineOptions.length - 1]),
     keuken: pick(raw.keuken, keukenOptions, keukenOptions[keukenOptions.length - 1]),
@@ -264,7 +265,7 @@ export function shoppingListToText(groepen) {
 
 // Bouwt de volledige AI-prompt (zie ook ai-prompt.md) met de lijsten uit de
 // app zelf: basis, proteïne, keuken, afdelingen en eenheden.
-export function buildAiPrompt({ basis, proteine, keuken, afdelingen, eenheden, extra, ingredienten }) {
+export function buildAiPrompt({ gang = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Nagerecht'], basis, proteine, keuken, afdelingen, eenheden, extra, ingredienten }) {
   const lijst = (a) => a.join(', ');
   const heeft = (e) => eenheden.includes(e);
   const hints = [
@@ -274,7 +275,8 @@ export function buildAiPrompt({ basis, proteine, keuken, afdelingen, eenheden, e
     heeft('tl') ? '"tl" in plaats van "theelepel"' : ''
   ].filter(Boolean);
   const regels = [
-    `Kies voor "basis", "proteine" en "keuken" altijd exact één van de genoemde opties, letterlijk overgenomen (geen eigen bewoording). Gebruik "${basis[basis.length - 1]}" (bij proteine "${proteine[proteine.length - 1]}", bij keuken "${keuken[keuken.length - 1]}") als niets goed past.`,
+    `Kies voor "gang", "basis", "proteine" en "keuken" altijd exact één van de genoemde opties, letterlijk overgenomen (geen eigen bewoording). Gebruik "${basis[basis.length - 1]}" (bij proteine "${proteine[proteine.length - 1]}", bij keuken "${keuken[keuken.length - 1]}") als niets goed past.`,
+    `Kies voor "gang" de rol van het gerecht in een maaltijd: een soep of kleine start is een voorgerecht, een groente- of aardappelschotel die naast een hoofdgerecht past is een bijgerecht, een dessert is een nagerecht. Twijfel je, kies dan "${gang.includes('Hoofdgerecht') ? 'Hoofdgerecht' : gang[0]}".`,
     'Schat "personen" in als het niet in het recept staat.',
     `Tijd, alles in minuten:
   - "voorbereidingstijd" is de tijd dat je zelf actief bezig bent (snijden, roeren, bakken met aandacht).
@@ -301,6 +303,7 @@ Voor een GEWOON recept (één geheel, geen aparte onderdelen) gebruik je één i
 
 {
   "titel": "string",
+  "gang": "kies exact één van: ${lijst(gang)}",
   "basis": "kies exact één van: ${lijst(basis)}",
   "proteine": "kies exact één van: ${lijst(proteine)}",
   "keuken": "kies exact één van: ${lijst(keuken)}",

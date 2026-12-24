@@ -3,6 +3,9 @@
 // en zijn vanuit de app te beheren — deze lijstjes hieronder worden alleen
 // gebruikt als startwaarden voor de demo-modus (zie db.js).
 
+export const DEFAULT_GANG_OPTIONS = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Nagerecht'];
+export const STANDAARD_GANG = 'Hoofdgerecht';
+
 export const DEFAULT_BASIS_OPTIONS = [
   'Aardappel', 'Pasta', 'Rijst', 'Wraps/Tortilla', 'Brood',
   'Peulvruchten', 'Noedels', 'Couscous/Bulgur', 'Overig'
@@ -38,6 +41,7 @@ export const DAG_NAMEN = {
 
 // Icoon = Lucide-icoonnaam als losse SVG-paden (zie icons.js), kleur/bg voor de kenmerk-pills.
 export const KENMERK_STYLE = {
+  gang:     { color: '#4A3A7A', bg: '#E4DEF2', icon: 'utensils' },
   basis:    { color: '#8A5F1F', bg: '#F3E3C4', icon: 'wheat' },
   proteine: { color: '#8A3624', bg: '#F3D9CF', icon: 'beef' },
   keuken:   { color: '#1F4F44', bg: '#D7E8E3', icon: 'globe' }
