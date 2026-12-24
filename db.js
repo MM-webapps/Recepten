@@ -452,7 +452,7 @@ export async function setWeekmenuPersonen(dag, personen) {
 export async function fetchWeekmenuExtra() {
   if (DEMO_MODE) return JSON.parse(JSON.stringify(demoWeekmenuExtra));
   const { data, error } = await supabase.from('weekmenu_extra').select('*');
-  check(error);
+  if (error) { console.warn('weekmenu_extra ontbreekt nog (draai schema.sql):', error.message); return {}; }
   const map = {};
   data.forEach((row) => {
     (map[row.dag] = map[row.dag] || {})[row.gang] = { recipeId: row.recipe_id, personen: row.personen || null };
